@@ -24,6 +24,9 @@ with (out/'convergence.csv').open('w') as f:
         for d in range(2,19):
             a,s,r,t,dt=ball(u,E,d)
             w.writerow([u,d,a,s,r,abs(t-ref),dt]); f.flush()
+# (c) the same amplitude with the projectile integrated out (independent/target_space.py)
+subprocess.check_call([sys.executable,'../independent/target_space.py','chain',str(out/'target_space.csv')],stdout=subprocess.DEVNULL)
+tref=ball(6.5,E,18)[3]
 E2=-.3; u=6.5; cycles=256000
 ref=ball(u,E2,18)[3]
 with (out/'worm.csv').open('w') as f:
@@ -42,6 +45,8 @@ mpl.rcParams.update({'font.size':8.6,'axes.spines.top':False,'axes.spines.right'
 navy='#183754'; teal='#007d73'; brick='#b54721'
 c=np.genfromtxt(out/'convergence.csv',names=True,delimiter=',')
 m=np.genfromtxt(out/'worm.csv',names=True,delimiter=',')
+ts=np.genfromtxt(out/'target_space.csv',names=True,delimiter=',')
+ts=ts[(ts['U']==6.5)&(abs(ts['E']-E)<1e-9)]
 fig,ax=plt.subplots(1,3,figsize=(7.04,2.3))
 fig.subplots_adjust(left=.085,right=.985,bottom=.2,top=.9,wspace=.47)
 for a,l in zip(ax,'abc'):
@@ -52,10 +57,13 @@ for u,col,mk,name in [(1,teal,'o','$U=1$'),(6.5,brick,'s','$U=6.5$')]:
     ax[0].semilogy(r['depth'],r['residual_bound'],'-'+mk,color=col,ms=3,lw=1.2,mfc='white',mew=.9,label=name)
     k=r['depth']<18
     ax[0].semilogy(r['depth'][k],r['amplitude_change'][k],':',color=col,lw=1.1)
-    ax[1].loglog(r['active'],r['residual_bound'],'-'+mk,color=col,ms=3,lw=1.2,mfc='white',mew=.9,label=name)
+    if u==6.5: ax[1].loglog(r['active'][k],r['amplitude_change'][k],'-'+mk,color=col,ms=3,lw=1.2,mfc='white',mew=.9,label='Joint space')
 ax[0].set(xlabel='Depth $d$',ylabel='Residual bound',xticks=[2,6,10,14,18],ylim=(1e-16,5))
 ax[0].legend(loc='lower left',borderaxespad=.2)
-ax[1].set(xlabel='Active rows',ylabel='Residual bound',ylim=(1e-16,5))
+terr=abs(ts['t_re']+1j*ts['t_im']-tref); kk=terr>1e-14
+ax[1].loglog(ts['configs'][kk],terr[kk],'-D',color=navy,ms=3,lw=1.2,mfc='white',mew=.9,label='Target space')
+ax[1].set(xlabel='Number of states',ylabel=r'Error of $t$',ylim=(1e-13,5)); ax[1].legend(loc='lower left',borderaxespad=.2)
+for n,e in zip(ts['configs'],terr): print('target space',int(n),e)
 se=np.hypot(m['se_re'],m['se_im']); dev=np.hypot(m['t_re']-m['ref_re'],m['t_im']-m['ref_im'])
 ax[2].semilogy(m['K'],se,'-o',color=navy,ms=3,lw=1.2,mfc='white',mew=.9,label='Jackknife error')
 ax[2].semilogy(m['K'],dev,'x',color=brick,ms=4,mew=1,label='Deviation')
