@@ -2,7 +2,7 @@
 
 Code for the paper
 
-> Itay Hen, *Single-particle discrimination of magnon interactions in saturated spin chains*.
+> Itay Hen, *Elastic scattering from interacting many-body targets in the permutation matrix representation*.
 
 A single particle hopping on a line scatters elastically from one site of a saturated spin-1/2 XXZ ring. The code computes the on-shell transmission amplitude with all virtual excitations of the ring included, locates settings at which one chain reflects and another transmits with certainty, and encloses two mergers of such settings with interval arithmetic.
 
@@ -41,6 +41,7 @@ This builds `general/upmr` and writes all output to `general/fresh/`. It takes a
 | `probe.py`, `delay.py`, `fixed_curve.py`, `fixed_delay.py`, `replay.py` | Location of the fixed-target merger, the two solution branches, scattering-delay differences and the packet comparison of operating points. |
 | `benchmark.py`, `pair.py` | Comparison with exact diagonalization on rings of 7 and 8 sites, and the projection onto at most two excitations. |
 | `figures.py` | The fold and delay figures. |
+| `convergence.py` | Convergence and cost of the method: truncation bound against depth and number of states, and the worm error against the number of orders summed exactly, with the convergence figure. |
 
 The interval certificates do not depend on the accuracy of the native solver. They take trial vectors and operator rows exported by `upmr --witness`, rebuild the residual in integer arithmetic, and bound the omitted part of the resolvent through a gap estimate. They assume correct execution of the row audit, of Python integers and of `mpmath.iv`.
 
