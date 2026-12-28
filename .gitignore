@@ -1,0 +1,6 @@
+general/upmr
+general/fresh/
+__pycache__/
+*.pyc
+.DS_Store
+reproduce.log

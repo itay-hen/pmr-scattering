@@ -1,0 +1,60 @@
+# pmr-scattering
+
+Code for the paper
+
+> Itay Hen, *Single-particle discrimination of magnon interactions in saturated spin chains*.
+
+A single particle hopping on a line scatters elastically from one site of a saturated spin-1/2 XXZ ring. The code computes the on-shell transmission amplitude with all virtual excitations of the ring included, locates settings at which one chain reflects and another transmits with certainty, and encloses two mergers of such settings with interval arithmetic.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `general/` | uPMR ([itay-hen/upmr-qmc](https://github.com/itay-hen/upmr-qmc), revision `0698955`) with the elastic-scattering mode added in `scatter.hpp`. `SCATTER.md` documents the mode and its options. |
+| `general/tests/` | Exact-diagonalization references and the continuation, fold and worm-sampling checks. |
+| `scripts/` | Drivers for the calculations in the paper (see below). |
+| `independent/dense_check.py` | Dense exact diagonalization of small rings that shares no code with uPMR. |
+| `reference/` | Output of the two interval certificates, for comparison. |
+| `reproduce.sh` | Runs everything in order. |
+
+## Requirements
+
+A C++17 compiler, and Python 3 with NumPy, SciPy, mpmath and Matplotlib. Tested with Python 3.13, NumPy 2.2, SciPy 1.16, mpmath 1.3 and Matplotlib 3.10 on macOS with Apple clang.
+
+Run Python without `-O`. The checks are assertions.
+
+## Reproducing the results
+
+```sh
+./reproduce.sh
+```
+
+This builds `general/upmr` and writes all output to `general/fresh/`. It takes about 20 minutes on a laptop. The steps can also be run one at a time from `general/`; `reproduce.sh` lists them.
+
+| Script | Result |
+|---|---|
+| `cert_e0.py`, `rows_e0.py` | Enclosure of the merger at zero incident energy, in the variables (g, V, J), with the expansion coefficients quoted in the paper. `rows_e0.py` audits the exported operator rows against the local rules of the model without solving anything. |
+| `cert_fixed.py`, `rows_fixed.py` | The same for the merger at fixed target hopping J = 0.75, in the variables (g, V, E), including the energy and gate derivatives used in the bandwidth analysis. |
+| `packet_fixed.py`, `figures_packet.py` | Wave-packet errors at the fixed-target merger: width scan, detuning scan, gate shift, convergence checks, and the packet figure. |
+| `packet_e0.py`, `calibration_e0.py`, `check.py` | The corresponding calculations at the zero-energy merger. |
+| `tests/bulk_fold.py`, `tests/bulk_tangent_check.py`, `audit.py` | Solution branches, the detuning curves, and the worm-sampled tail estimates with jackknife errors. |
+| `probe.py`, `delay.py`, `fixed_curve.py`, `fixed_delay.py`, `replay.py` | Location of the fixed-target merger, the two solution branches, scattering-delay differences and the packet comparison of operating points. |
+| `benchmark.py`, `pair.py` | Comparison with exact diagonalization on rings of 7 and 8 sites, and the projection onto at most two excitations. |
+| `figures.py` | The fold and delay figures. |
+
+The interval certificates do not depend on the accuracy of the native solver. They take trial vectors and operator rows exported by `upmr --witness`, rebuild the residual in integer arithmetic, and bound the omitted part of the resolvent through a gap estimate. They assume correct execution of the row audit, of Python integers and of `mpmath.iv`.
+
+Last digits of calibrated points can change with compiler and library versions.
+
+## Independent check
+
+```sh
+python3 independent/dense_check.py 10 fold
+python3 independent/dense_check.py 12
+```
+
+These diagonalize the full ring of 10 or 12 sites and eliminate the projectile leads exactly. They reproduce the four operating points of the paper up to finite-size corrections that decrease rapidly with the ring length. The 12-site run needs a few gigabytes of memory and several minutes.
+
+## License
+
+MIT, see `LICENSE`.
