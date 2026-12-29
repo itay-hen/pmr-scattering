@@ -24,6 +24,8 @@ python3 $S/replay.py "$OUT"
 python3 $S/packet_fixed.py "$OUT/data_fixed" > "$OUT/packet_fixed.log"
 python3 $S/convergence.py "$OUT/convergence" > "$OUT/convergence.log"
 python3 ../independent/driven_chain.py chain "$OUT/driven" > "$OUT/driven.log"
+for dq in "7 10" "9 16" "11 20"; do set -- $dq; python3 ../independent/walk_classes.py table $1 $2 "$OUT/classes_$1.pkl"; done > "$OUT/walks_tables.log"
+python3 ../independent/walk_classes.py figure "$OUT/walks" "$OUT/classes_7.pkl" "$OUT/classes_9.pkl" "$OUT/classes_11.pkl" > "$OUT/walks.log"
 cd "$OUT"
 S=../../scripts
 python3 $S/rows_fixed.py fixed_witness > fixed_rows.log
