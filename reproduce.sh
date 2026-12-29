@@ -23,6 +23,7 @@ python3 $S/fixed_delay.py "$OUT"
 python3 $S/replay.py "$OUT"
 python3 $S/packet_fixed.py "$OUT/data_fixed" > "$OUT/packet_fixed.log"
 python3 $S/convergence.py "$OUT/convergence" > "$OUT/convergence.log"
+python3 ../independent/driven_chain.py chain "$OUT/driven" > "$OUT/driven.log"
 cd "$OUT"
 S=../../scripts
 python3 $S/rows_fixed.py fixed_witness > fixed_rows.log

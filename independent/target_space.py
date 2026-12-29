@@ -89,9 +89,9 @@ def chain(U, g, V, J, E, depth, L=48):
     x = np.linalg.solve(Sop - Wop, np.eye(n)[:, 0])
     return amp(-V - g * g * x[0], E), n
 
-if sys.argv[1] == "small":
+if __name__ == "__main__" and sys.argv[1] == "small":
     small(int(sys.argv[2]))
-else:
+elif __name__ == "__main__":
     g, V, J = 1.6394722115624436, 5.3480533119368605, .75
     out = open(sys.argv[2], "w") if len(sys.argv) > 2 else None
     if out: out.write("U,E,depth,configs,t_re,t_im,seconds\n")

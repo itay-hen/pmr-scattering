@@ -16,7 +16,8 @@ A single particle hopping on a line scatters elastically from one site of a satu
 | `independent/dense_check.py` | Dense exact diagonalization of small rings that shares no code with uPMR. |
 | `independent/target_space.py` | The same amplitudes with the projectile integrated out exactly: the target Hamiltonian enters through the projectile's local Green function. Small rings and the 48-site ring. |
 | `independent/divided_differences.py` | Tests of the divided-difference identities: three evaluations including confluent arguments, the walk series, and the real-time Dyson series of a driven system. |
-| `independent/driven.py` | Prototype for a periodically driven contact: sideband amplitudes, flux conservation, and a wave-packet check (`packet`). |
+| `independent/driven.py` | Periodically driven contact on small rings with dense linear algebra on the full target space: sideband amplitudes, flux conservation, and direct wave-packet integration of the time-dependent Schrödinger equation (`packet`, and `resonance` for a photon-assisted resonance). |
+| `independent/driven_chain.py` | Driven contact on the 48-site ring with the projectile integrated out and the sidebands eliminated by a matrix continued fraction. Bound complexes outside the band, photon-assisted resonances, convergence, and the expansion in the drive amplitude. `chain <prefix>` writes all numbers and the figure of the driven-contact section; `small` compares with `driven.py`. |
 | `reference/` | Output of the two interval certificates, for comparison. |
 | `reproduce.sh` | Runs everything in order. |
 
@@ -58,9 +59,11 @@ python3 independent/dense_check.py 12
 python3 independent/target_space.py small 8
 python3 independent/divided_differences.py
 python3 independent/driven.py packet
+python3 independent/driven.py resonance
+cd independent && python3 driven_chain.py small && python3 driven_chain.py chain ../out_driven
 ```
 
-These diagonalize the full ring of 10 or 12 sites and eliminate the projectile leads exactly. They reproduce the four operating points of the paper up to finite-size corrections that decrease rapidly with the ring length. The 12-site run needs a few gigabytes of memory and several minutes.
+These diagonalize the full ring of 10 or 12 sites and eliminate the projectile leads exactly. They reproduce the four operating points of the paper up to finite-size corrections that decrease rapidly with the ring length. The 12-site run needs a few gigabytes of memory and several minutes. The driven-contact run on the 48-site ring takes ten to twenty minutes on a multicore machine, and the `resonance` wave packet about ten minutes. The driven calculations are numerical and are not certified.
 
 ## License
 
