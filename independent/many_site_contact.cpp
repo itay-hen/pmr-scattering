@@ -1,6 +1,8 @@
 // Scattering of a lead particle which touches m sites of a hard-core magnet at once (chain --dim 1, square lattice --dim 2).
 // Build: g++ -O3 -std=c++17 -o many_site_contact many_site_contact.cpp -lpthread
-// Options: --m --dim --J --U --V --g --c --E --depth --inner --cycles --threads --seed --max --nmax --fac
+// Options: --m --dim --J --U --V --g --c --E --depth --inner --cycles --threads --seed --max --nmax --fac --mu
+//   cert : rigorous enclosure of F from the residual identity in integer arithmetic, given a lower bound --mu on M
+//          (verify the bound with many_site_gap.py)
 // Lead particle touching m sites of a hard-core magnet (chain --dim 1, square lattice --dim 2).
 // F = b^T M^{-1} b over all states with at least one magnon, b = g sum_{j in C} |lead 0, magnon at j>, M = H - E.
 //   ball : deterministic sums on neighbourhoods of depth 0..--depth of the m seeds
@@ -89,6 +91,43 @@ static void gmc(int di,int dg,long ncyc,int nthr,int nb,unsigned long seed,doubl
   auto t=tof(Fin+mm); double dT=fabs(norm(tof(Fin+mm+err))-norm(tof(Fin+mm-err)))/2;
   printf("hyb dim=%d m=%d J=%g U=%g V=%g g=%g E=%g inner %d guide %d (%zu states, setup %.1fs) F_in %.8f tail_in_guide %.3e | cycles %ld steps %.3g tail %.6e +- %.1e  F %.8f +- %.1e  T %.8f +- %.1e  maxv/S0 %.3g maxmagnons %ld wall %.1fs\n",DIM,MC,J,U,V,g,E,di,dg,n,tsetup,Fin,tailb,ncyc,stp,mm,err,Fin+mm,err,norm(t),dT,vm/S0,nm,now()-t0);
 }
-int main(int argc,char**argv){ string mode=argv[1]; int dmax=6,din=-1; long n=1000000,maxs=20000000; int thr=16; unsigned long seed=1; double fac=1;
-  for(int i=2;i+1<argc;i+=2){string a=argv[i];double x=atof(argv[i+1]); if(a=="--dim")DIM=x;else if(a=="--m")MC=x;else if(a=="--c")CC=x;else if(a=="--J")J=x;else if(a=="--U")U=x;else if(a=="--V")V=x;else if(a=="--g")g=x;else if(a=="--E")E=x;else if(a=="--depth")dmax=x;else if(a=="--cycles")n=x;else if(a=="--threads")thr=x;else if(a=="--seed")seed=x;else if(a=="--max")maxs=x;else if(a=="--nmax")NMAX=x;else if(a=="--fac")fac=x;else if(a=="--inner")din=x;}
-  setC(); if(mode=="ball")ball(dmax,maxs); else gmc(din,dmax,n,thr,8,seed,fac,maxs); }
+// certificate: (i) M >= mu on the infinite lattice, from a positive vector on the ball of depth d with the exterior
+// eliminated through M_RR >= muR; (ii) F in [F_x, F_x + |r|^2/mu] for a trial vector x on the ball. Integer arithmetic.
+typedef __int128 i128;
+static long double ld(i128 v){ return (long double)v; }
+static void cert(int d,long maxstates,double mu,double muR){ double t0=now(); const long SC=400; const int SH=30;
+  auto I=[&](double v){ double w=v*SC; long r=llround(w); if(fabs(w-r)>1e-9){printf("parameter not a multiple of 1/%ld\n",SC);exit(1);} return r; };
+  long iJ=I(J),ig=I(g),iU=I(U),iV=I(V),iE=I(E),icg=I(CC*g),imu=llround(mu*SC); long num=muR>mu?llround(1/(muR-mu)*1000):0,den=1000;
+  Ball B; B.build(d+1,maxstates); if(!B.full){printf("state limit\n");return;} size_t n=B.n; auto&dep=B.dep;
+  auto idiag=[&](const St&z){ long v=8*SC*(long)z.s.size()-iU*pairs(z.s)-iE; if(z.l==0){int c=0;for(int x:z.s)if(inC.count(x))c++; v-=iV+icg*c;} return v; };
+  auto icoef=[&](const St&z,int t){ return t==0?(z.l==0?2*SC:SC):(t==1?iJ:ig); };
+  // float solves in the even representation
+  int its; vector<double> x(n,0); bool ok=B.solve(d,B.bv,x,its); if(!ok){printf("NOT-POSDEF\n");return;}
+  vector<double> y(n,0);
+  if(muR>mu){ auto act=[&](const vector<double>&v,vector<double>&o){ vector<double> s(n,0);
+      for(size_t i=0;i<n;i++)if(dep[i]==d+1){double a=0;for(int k=B.rp[i];k<B.rp[i+1];k++){int j=B.ci[k];if(dep[j]<=d)a+=B.cv[k]*v[j];}s[i]=a/(muR-mu);}
+      for(size_t i=0;i<n;i++){ if(dep[i]>d){o[i]=0;continue;} double a=(B.D[i]-mu)*v[i]; for(int k=B.rp[i];k<B.rp[i+1];k++){int j=B.ci[k]; a-=B.cv[k]*(dep[j]<=d?v[j]:s[j]);} o[i]=a; } };
+    vector<double> r(n,0),q(n,0),p(n,0); double rr=0; for(size_t i=0;i<n;i++)if(dep[i]<=d){r[i]=1;p[i]=1;rr+=1;} double r0=rr;
+    for(its=0;its<5000;its++){ if(rr<1e-24*r0)break; act(p,q); double pq=0; for(size_t i=0;i<n;i++)pq+=p[i]*q[i]; if(pq<=0){printf("gap operator not positive: decrease mu or increase depth\n");return;} double al=rr/pq,r2=0;
+      for(size_t i=0;i<n;i++)if(dep[i]<=d){y[i]+=al*p[i];r[i]-=al*q[i];r2+=r[i]*r[i];} double be=r2/rr; rr=r2; for(size_t i=0;i<n;i++)if(dep[i]<=d)p[i]=r[i]+be*p[i]; } }
+  // integers in the unfolded representation: v(l>0) = v_even/sqrt(2)
+  vector<long> X(n,0),Y(n,0); bool pos=true; for(size_t i=0;i<n;i++)if(dep[i]<=d){ double f=B.st[i].l?M_SQRT1_2:1.0; X[i]=llround(x[i]*f*(1L<<SH)); Y[i]=llround(y[i]*f*(1L<<SH)); if(Y[i]<=0)pos=false; }
+  // (i) gap: rows of 5 SC den [(M-mu) Y] - ... > 0 on the ball
+  vector<i128> S(n,0); for(size_t i=0;i<n;i++)if(dep[i]==d+1){ St z=B.st[i]; i128 a=0; moves(z,[&](int t,int aa,int b,double){ St w=apply(z,t,aa,b); auto it=B.id.find(key(w)); if(it!=B.id.end()&&dep[it->second]<=d)a+=(i128)icoef(z,t)*Y[it->second]; }); S[i]=a; }
+  bool gapok=pos; long double minrow=1e300L; if(muR>mu)for(size_t i=0;i<n&&gapok;i++)if(dep[i]<=d){ St z=B.st[i]; i128 inner=(i128)(idiag(z)-imu)*Y[i], outer=0;
+      moves(z,[&](int t,int aa,int b,double){ St w=apply(z,t,aa,b); if(w.s.empty())return; auto it=B.id.find(key(w)); if(it==B.id.end()){printf("internal: neighbour missing\n");exit(1);} int j=it->second; if(dep[j]<=d)inner-=(i128)icoef(z,t)*Y[j]; else outer+=(i128)icoef(z,t)*S[j]; });
+      i128 row=(i128)den*SC*inner-(i128)num*outer; if(row<=0)gapok=false; long double rel=ld(row)/(ld((i128)den*SC*SC)*Y[i]); if(rel<minrow)minrow=rel; }
+  // (ii) residual R = SC 2^SH (B - M x) on depth <= d+1
+  i128 r2=0,xr=0,bx=0; for(size_t i=0;i<n;i++){ St z=B.st[i]; i128 R=(dep[i]==0?(i128)ig*(1L<<SH):0)-(i128)idiag(z)*X[i];
+      moves(z,[&](int t,int aa,int b,double){ St w=apply(z,t,aa,b); if(w.s.empty())return; auto it=B.id.find(key(w)); if(it!=B.id.end())R+=(i128)icoef(z,t)*X[it->second]; });
+      int wgt=z.l?2:1; r2+=wgt*R*R; xr+=wgt*R*X[i]; if(dep[i]==0)bx+=(i128)ig*X[i]; }
+  long double two=(long double)(1L<<SH), Fx=ld(bx)/(SC*two)+ld(xr)/(SC*two*two), rem=ld(r2)/((long double)SC*SC*two*two)/mu;
+  long double lo=Fx*(1-1e-13L)-1e-13L, hi=(Fx+rem)*(1+1e-13L)+1e-13L; double v=sqrt(4-E*E);
+  printf("cert dim=%d m=%d J=%g U=%g V=%g g=%g E=%g depth %d states %zu (ball %ld) mu %g muR %g\n",DIM,MC,J,U,V,g,E,d,n,(long)count_if(dep.begin(),dep.end(),[&](int q){return q<=d;}),mu,muR);
+  if(muR>mu)printf("  gap check: %s (positive vector: %s, smallest row/(SC y) %.3Le)\n",gapok?"PASSED":"FAILED",pos?"yes":"no",minrow);
+  printf("  F_x %.15Lf  remainder bound %.3Le  =>  %.12Lf <= F <= %.12Lf\n",Fx,rem,lo,hi);
+  printf("  T in [%.12f, %.12f]   time %.1fs\n",(double)(v*v/(v*v+(V+hi)*(V+hi))),(double)(v*v/(v*v+(V+lo)*(V+lo))),now()-t0);
+}
+int main(int argc,char**argv){ string mode=argv[1]; int dmax=6,din=-1; long n=1000000,maxs=20000000; int thr=16; unsigned long seed=1; double fac=1,mu=0.25,muR=0;
+  for(int i=2;i+1<argc;i+=2){string a=argv[i];double x=atof(argv[i+1]); if(a=="--dim")DIM=x;else if(a=="--m")MC=x;else if(a=="--c")CC=x;else if(a=="--J")J=x;else if(a=="--U")U=x;else if(a=="--V")V=x;else if(a=="--g")g=x;else if(a=="--E")E=x;else if(a=="--depth")dmax=x;else if(a=="--cycles")n=x;else if(a=="--threads")thr=x;else if(a=="--seed")seed=x;else if(a=="--max")maxs=x;else if(a=="--nmax")NMAX=x;else if(a=="--fac")fac=x;else if(a=="--inner")din=x;else if(a=="--mu")mu=x;else if(a=="--muR")muR=x;}
+  setC(); if(mode=="ball")ball(dmax,maxs); else if(mode=="cert")cert(dmax,maxs,mu,muR); else gmc(din,dmax,n,thr,8,seed,fac,maxs); }
